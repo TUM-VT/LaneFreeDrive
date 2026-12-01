@@ -70,6 +70,9 @@ private:
 	std::normal_distribution<double> reaction_distribution;
 	std::uniform_real_distribution<double> off_ramp_midpoint_distribution, on_ramp_desire_distance_distribution;
 	std::map<Car*, double> off_ramp_midpoint_map, on_ramp_desire_dist_map, on_ramp_covered_lat_dist;
+	std::map<Car*, Car*> strategic_map, strategic_map_reverse;
+	std::vector<Car*> strategic_removal_list, veh_vaporize_list;
+	std::map<std::string, int> follower_count, leader_count;
 	NetworkStrips network_strips;
 
 	std::vector<std::pair<double, Car*>> calculateSafeVelocities(Car* ego, std::vector<Car*> front_cars);

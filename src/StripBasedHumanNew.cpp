@@ -12,6 +12,8 @@
 #include <numeric>
 #include <set>
 #include <random>
+#include <iostream>
+#include <iomanip>
 
 using std::map;
 using std::string;
@@ -116,6 +118,16 @@ void StripBasedHumanNew::update() {
 			}
 		}
 	}
+	for (Car* car : strategic_removal_list){
+		strategic_map_reverse.erase(strategic_map[car]);
+		strategic_map.erase(car);
+	}
+	strategic_removal_list.clear();
+
+	for (Car* car : veh_vaporize_list) {
+		removeVehicle(car);
+	}
+	veh_vaporize_list.clear();
 	
 }
 
@@ -123,6 +135,10 @@ void StripBasedHumanNew::vehicle_exit(Car* car) {
 	driverMemory.erase(car);
 	ReactionTimesMap.erase(car);
 	network_strips.vehicle_exit(car);
+	if (strategic_map.find(car) != strategic_map.end()) {
+		strategic_map_reverse.erase(strategic_map[car]);
+		strategic_map.erase(car);
+	}
 }
 
 StripBasedHumanNew::StripBasedHumanNew(iniMap config): LFTStrategy(config) {
@@ -400,11 +416,35 @@ tuple<double, double> StripBasedHumanNew::calculateAcceleration(Car* ego) {
 
 	/* Calculate the longitudinal acceleration */
 
-	std::vector<Car*> leaders;
-	std::vector<Car*> normal_leaders = calculateLeader(ego, front_cars, nan(""), num_leader);
-	for (Car* c : normal_leaders)
-		leaders.push_back(c);
+	std::vector<Car*> strategicleaders;
+	// Check for the strategic leader in case of on ramp
+	if (strategic_map.find(ego) != strategic_map.end()) {
+		Car* other_car = strategic_map[ego];
+		// If the other vehicle is already leader, then there is no need for extra measure
+		if ((!other_car->isOnAccLane() && !ego->isOnAccLane())
+			|| ego->getRelativeDistanceX(other_car) < 0
+			) {
+			double time = get_time_step_length() * get_current_time_step();
+			//if (other_car->getX() < ego->getX())
+			//	std::cout << "\nTime:" << time << "\t Leader behind follower, removing strategic pair \t" << ego->getVehName() << "\t" << other_car->getVehName() << "\n";
+			//else
+			//	std::cout << "\nTime:" << time << "\t removing strategic pair \t" << ego->getVehName() << "\t" << other_car->getVehName() << "\n";
+			strategic_removal_list.push_back(ego);
+		}
+		else {
+			strategicleaders.push_back(other_car);
+		}
+	}
 
+	std::vector<Car*> normal_leaders = calculateLeader(ego, front_cars, nan(""), num_leader);
+	std::vector<Car*> leaders;
+	for (Car* c : strategicleaders) {
+		leaders.push_back(c);
+	}
+	for (Car* c : normal_leaders) {
+		leaders.push_back(c);
+	}
+			
 	double desired_speed = ego->getDesiredSpeed();
 	double time_step = get_time_step_length();
 	double accelerate = Accelerate * (1 - std::pow(ego->getSpeedX() / ego->getDesiredSpeed(), 4));
@@ -470,8 +510,55 @@ tuple<double, double> StripBasedHumanNew::calculateAcceleration(Car* ego) {
 	bool is_sufficient_gap_back = isSufficientGap(ego, next_x, next_y, back_cars, false);
 	if (!(is_sufficient_gap_front && is_sufficient_gap_back)) {
 		ay = - ego->getSpeedY() / time_step;
+		// If the ego is an on-ramp vehicle on the acceleration lane, then mark other vehicles for making space
+		if (ego->getIfOnRampVeh() && ego->isOnAccLane()){
+
+			// If the vehicle is at the end of the acceleration lane and could not merge, then simply remove the vehicle from the simulation
+			if (ego->calRampDistance(true) < 20) {
+				std::cout << "\nMarking vehicle " << ego->getVehName() << " for removal as it could not merge.\t" << ego->calRampDistance(true) << "\t" << ego->getSpeedX() << "\t" << ego->getAccX() << "\n";
+				veh_vaporize_list.push_back(ego);
+			}
+			else {
+				Car* strategic_follower, * strategic_leader;
+				if (!is_sufficient_gap_front) {
+					strategic_leader = calculateLeader(ego, front_cars, next_y, 1)[0];
+					strategic_follower = ego;
+				}
+				else if (!is_sufficient_gap_back) {
+					strategic_follower = calculateLeader(ego, back_cars, next_y, 1)[0];
+					strategic_leader = ego;
+				}
+
+				if (strategic_follower->getLFTStrategy() == this &&
+					!((strategic_map.find(strategic_follower) != strategic_map.end() && strategic_map[strategic_follower] == strategic_leader)
+						|| (strategic_map_reverse.find(strategic_follower) != strategic_map_reverse.end() && strategic_map_reverse[strategic_follower] == strategic_leader))
+					) {
+					double time = get_time_step_length() * get_current_time_step();
+					//std::cout << "\nTime: " << time << "\t marking strategic follwer, leader:\t" << strategic_follower->getVehName() << "\t" << strategic_leader->getVehName() << "\n";
+
+					if (follower_count.find(strategic_follower->getVehName()) == follower_count.end()) {
+						follower_count[strategic_follower->getVehName()] = 1;
+					}
+					else {
+						follower_count[strategic_follower->getVehName()]++;
+						//std::cout << "\nWarning: " << "\t Follower count \t" << strategic_follower->getVehName() << "\t" << follower_count[strategic_follower->getVehName()] << "\n";
+					}
+
+					if (leader_count.find(strategic_leader->getVehName()) == leader_count.end()) {
+						leader_count[strategic_leader->getVehName()] = 1;
+					}
+					else {
+						leader_count[strategic_leader->getVehName()]++;
+						//std::cout << "\nWarning: " << "\t Leader count \t" << strategic_leader->getVehName() << "\t" << leader_count[strategic_leader->getVehName()] << "\n";
+					}
+					strategic_map[strategic_follower] = strategic_leader;
+					strategic_map_reverse[strategic_leader] = strategic_follower;
+				}
+			}
+
+		}
 	}
-	
+
 
 	return std::make_tuple(ax, ay);
 }
