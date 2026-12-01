@@ -25,7 +25,7 @@ protected:
 	double Kp2;
 	double MINDesiredSpeed, MAXDesiredSpeed;
 	double nudge_index, repulse_index;
-	int n, p, q;
+	int p1, p2;
 	double ReactionTime;
 	double Deccelerate;
 	double MaxBrakeDeceleration;

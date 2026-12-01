@@ -28,9 +28,8 @@ PotentialLines::PotentialLines(iniMap config): LFTStrategy(config) {
 	PLBoundaryMarginOffsetX = stod(secParam["PLBoundaryMarginOffsetX"]);
 	wx1 = stod(secParam["wx1"]);
 	wy = stod(secParam["wy"]);
-	n = stoi(secParam["n"]);
-	p = stoi(secParam["p"]);
-	q = stoi(secParam["q"]);
+	p1 = stoi(secParam["p1"]);
+	p2 = stoi(secParam["p2"]);
 	Li = stod(secParam["Li"]);
 	Wi = stod(secParam["Wi"]);
 	Kp2 = stod(secParam["kp2"]);
@@ -220,24 +219,35 @@ std::tuple<double, double> PotentialLines::calculatePotentialFunMajorMinorAxis(C
 }
 
 std::tuple<double, double> PotentialLines::calculateForces(Car* ego, Car* neighbour, double major_axis, double minor_axis) {
-	// The following relative distances are "neigbour" - "ego"
+	// Relative distances are "neighbour" - "ego"
 	double rel_dist_x = ego->getRelativeDistanceX(neighbour) - 0.5 * wx1 * (ego->getSpeedX() - neighbour->getSpeedX());
 	double rel_dist_y = ego->getRelativeDistanceY(neighbour);
 
-	double item1 = pow((2.0 * fabs(rel_dist_x) / major_axis), n);
-	double item2 = pow((2.0 * fabs(rel_dist_y) / minor_axis), p);
+	// Normalized relative distances
+	double X = 2.0 * fabs(rel_dist_x) / major_axis;
+	double Y = 2.0 * fabs(rel_dist_y) / minor_axis;
 
-	double desire_ego = (ego->getDesiredSpeed() - ego->getSpeedX() ) / (ego->getDesiredSpeed());
-	double desire_neighbour = (neighbour->getDesiredSpeed() - neighbour->getSpeedX()) / (neighbour->getDesiredSpeed());
+	// First ellipsoidal potential (Yanumula et al., 2023, Eq. 17)
+	double potential = 1.0 - std::tanh(std::pow(X, p1) + std::pow(Y, p2));
+
+	// Desired velocity factor
+	double desire_ego = (ego->getDesiredSpeed() - ego->getSpeedX()) / ego->getDesiredSpeed();
+	double desire_neighbour = (neighbour->getDesiredSpeed() - neighbour->getSpeedX()) / neighbour->getDesiredSpeed();
 	double desire_factor = DesireVelocityFI * (desire_neighbour - desire_ego);
-	double f = (ForceIndex + desire_factor) / (pow((item1 + item2), q) + 1);
+
+	// Artificial force magnitude
+	double f = (ForceIndex + desire_factor) * potential;
 	double fx{ 0 }, fy{ 0 };
 	if (f > 0.001) {
 		double force_index = (ego->getRelativeDistanceX(neighbour) > 0) ? repulse_index : nudge_index;
+		//if (neighbour->getModelName().compare("Human") == 0) {
+		if (neighbour->getIfOnRampVeh() && neighbour->isOnAccLane() && !ego->isOnAccLane())
+			force_index = force_index * 1.2;
+		//}
 		double dist = std::hypot(rel_dist_x, rel_dist_y);
 		if (dist > 1e-9) {
-			fx = - force_index * f * rel_dist_x / dist;
-			fy = - force_index * f * rel_dist_y / dist;
+			fx = -force_index * f * rel_dist_x / dist;
+			fy = -force_index * f * rel_dist_y / dist;
 		}
 	}
 	return std::make_tuple(fx, fy);
