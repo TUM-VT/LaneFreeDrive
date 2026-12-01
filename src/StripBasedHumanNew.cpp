@@ -242,12 +242,26 @@ std::vector<std::pair<double, Car*>> StripBasedHumanNew::calculateSafeVelocities
 	return safe_velocity_map;
 }
 
-void StripBasedHumanNew::updateStripChangeBenefit(Car* ego, std::vector<std::pair<double, Car*>> safeVelMap, double vsafe_current) {
+std::pair<bool, bool> StripBasedHumanNew::isLeftRightChangeWithinStripsRange(Car* ego) {
 	int total_strips = network_strips.getStripsCount(ego);
 	int current_strip = network_strips.getAssignedStripInx(ego);
 	int upper_current_strip = network_strips.getInxFromY(ego, ego->getY() + ego->getWidth() / 2.0) + 1;
 	int numOccupied = upper_current_strip - current_strip;
 
+	bool left{ true }, right{ true };
+	// If the driver is on the edges of the road, then set the corresponding side infeasible
+	if (current_strip <= 1) {
+		right = false;
+	}
+	else if (current_strip + numOccupied >= total_strips) {
+		left = false;
+	}
+	return { left, right };
+}
+
+void StripBasedHumanNew::updateStripChangeBenefit(Car* ego, std::vector<std::pair<double, Car*>> safeVelMap, double vsafe_current) {
+	int total_strips = network_strips.getStripsCount(ego);
+	int current_strip = network_strips.getAssignedStripInx(ego);
 	int left_most = std::min(current_strip + (int)numStripsConsidered, total_strips - 1);
 	int right_most = std::max(current_strip - (int)numStripsConsidered, 0);
 
@@ -290,10 +304,11 @@ void StripBasedHumanNew::updateStripChangeBenefit(Car* ego, std::vector<std::pai
 	}
 
 	// If the driver is on the edges of the road, then set the corresponding driver memory to 0
-	if (current_strip <= 1) {
+	auto [left_change, right_change] = isLeftRightChangeWithinStripsRange(ego);
+	if (!right_change) {
 		driverMemory[ego][1] = 0;
 	}
-	else if (current_strip + numOccupied >= total_strips) {
+	else if (!left_change) {
 		driverMemory[ego][0] = 0;
 	}
 
@@ -342,14 +357,11 @@ std::pair<double, double> StripBasedHumanNew::addRampBenefits(Car* ego, double l
 		}
 	}
 
-	int total_strips = network_strips.getStripsCount(ego);
-	int current_strip = network_strips.getAssignedStripInx(ego);
-	int upper_current_strip = network_strips.getInxFromY(ego, ego->getY() + ego->getWidth() / 2.0) + 1;
-	int numOccupied = upper_current_strip - current_strip;
-	if (current_strip <= 1) {
+	auto [left_change, right_change] = isLeftRightChangeWithinStripsRange(ego);
+	if (!right_change) {
 		new_right = 0;
 	}
-	else if (current_strip + numOccupied >= total_strips) {
+	else if (!left_change) {
 		new_left = 0;
 	}
 	return { new_left, new_right };
