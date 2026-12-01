@@ -20,6 +20,7 @@ PotentialLines::PotentialLines(iniMap config): LFTStrategy(config) {
 	printf("Setting parameters for Potential Lines strategy\n");
 	map<string, string> secParam = config["Potential Lines Parameters"];
 	FrontDistnce = stod(secParam["FrontDistance"]);
+	FrontDistanceGipps = stod(secParam["FrontDistanceGipps"]);
 	BackDistance = stod(secParam["BackDistance"]);
 	ForceIndex = stod(secParam["ForceIndex"]);
 	leader_count = stoi(secParam["leader_count"]);
@@ -86,7 +87,7 @@ void PotentialLines::update() {
 	leader_map.clear();
 	assigned_pl.clear();
 	for (const auto& [key, car] : carsMap) {
-		std::vector<Car*> front_neighbors = getNeighbours(car, this->FrontDistnce);
+		std::vector<Car*> front_neighbors = getNeighbours(car, this->FrontDistanceGipps);
 		leader_map[car] = calculateLeader(car, front_neighbors, leader_count);
 	}
 }

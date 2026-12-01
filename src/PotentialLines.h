@@ -14,8 +14,8 @@ public:
 	double getAssignedPL(Car* car) { return assigned_pl[car]; }
 
 protected:
-
 	double FrontDistnce;
+	double FrontDistanceGipps;
 	double BackDistance;
 	int leader_count;
 	double ForceIndex, DesireVelocityFI;
