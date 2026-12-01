@@ -275,43 +275,6 @@ void StripBasedHumanNew::updateStripChangeBenefit(Car* ego, std::vector<std::pai
 		}
 	}
 
-	// If it is an off-ramp vehicle, then add additional benefit to the right side
-	if (ego->getIfOffRampVeh()) {
-		double dist_to_off_ramp = ego->calRampDistance();
-		if (dist_to_off_ramp > -1) {
-			double mid_point = off_ramp_desire_mid_point;
-			if (std::isnan(off_ramp_desire_mid_point)) {
-				if (off_ramp_midpoint_map.find(ego) == off_ramp_midpoint_map.end()) {
-					off_ramp_midpoint_map[ego] = off_ramp_midpoint_distribution(midpoint_rng);
-				}
-				mid_point = off_ramp_midpoint_map[ego];
-			}
-			double benefit = 1 / (1 + std::exp((dist_to_off_ramp - mid_point) / off_ramp_desire_spread));
-			double lateral_ratio = ego->getY() / (network_strips.getBoundaryWidth(ego) - ego->getWidth());
-			benefit = LaneChangeThreshold * lateral_ratio * benefit;
-			right += benefit;
-		}
-	}
-
-	// If it is an on-ramp vehicle on the acceleration lane, then add additional benefit to the left side
-	if (ego->getIfOnRampVeh() && ego->isOnAccLane()) {
-		double dist_on_ramp = ego->calRampDistance(false);
-		if (dist_on_ramp > -1) {
-			double desire_dist = on_ramp_desire_distance;
-			if (std::isnan(on_ramp_desire_distance)) {
-				if (on_ramp_desire_dist_map.find(ego) == on_ramp_desire_dist_map.end()) {
-					on_ramp_desire_dist_map[ego] = on_ramp_desire_distance_distribution(on_ramp_desire_dist_rng);
-				}
-				desire_dist = on_ramp_desire_dist_map[ego];
-			}
-			if (dist_on_ramp > desire_dist) {
-				double val = driverMemory[ego][0];
-				double diff = std::max(LaneChangeThreshold + left - driverMemory[ego][0], 0.0);
-				left += diff + 1e-6;
-			}
-		}
-	}
-
 	if (left > 0) {
 		driverMemory[ego][0] += left;
 	}
@@ -335,6 +298,63 @@ void StripBasedHumanNew::updateStripChangeBenefit(Car* ego, std::vector<std::pai
 	}
 
 }
+
+std::pair<double, double> StripBasedHumanNew::addRampBenefits(Car* ego, double left_benefit, double right_benefit) {
+
+	double new_left {left_benefit}, new_right {right_benefit};
+	// If it is an off-ramp vehicle, then add additional benefit to the right side
+	if (ego->getIfOffRampVeh()) {
+		new_left = 0;
+		double dist_to_off_ramp = ego->calRampDistance();
+		if (dist_to_off_ramp > -1) {
+			double mid_point = off_ramp_desire_mid_point;
+			if (std::isnan(off_ramp_desire_mid_point)) {
+				if (off_ramp_midpoint_map.find(ego) == off_ramp_midpoint_map.end()) {
+					off_ramp_midpoint_map[ego] = off_ramp_midpoint_distribution(midpoint_rng);
+				}
+				mid_point = off_ramp_midpoint_map[ego];
+			}
+			double benefit = 1 / (1 + std::exp((dist_to_off_ramp - mid_point) / off_ramp_desire_spread));
+			double lateral_ratio = ego->getY() / (network_strips.getBoundaryWidth(ego) - ego->getWidth());
+			benefit = LaneChangeThreshold * lateral_ratio * benefit;
+			new_right += benefit;
+		}
+	}
+
+	// If it is an on-ramp vehicle on the acceleration lane, then add additional benefit to the left side
+	if (ego->getIfOnRampVeh()) {
+		double dist_on_ramp = ego->calRampDistance(false);
+		if (dist_on_ramp > -1) {
+			if (ego->isOnAccLane()) {
+				double desire_dist = on_ramp_desire_distance;
+				if (std::isnan(on_ramp_desire_distance)) {
+					if (on_ramp_desire_dist_map.find(ego) == on_ramp_desire_dist_map.end()) {
+						on_ramp_desire_dist_map[ego] = on_ramp_desire_distance_distribution(on_ramp_desire_dist_rng);
+					}
+					desire_dist = on_ramp_desire_dist_map[ego];
+				}
+				if (dist_on_ramp > desire_dist) {
+					new_left = LaneChangeThreshold + 1e-6;
+				}
+			}
+			// Don't move to the right side
+			new_right = 0;
+		}
+	}
+
+	int total_strips = network_strips.getStripsCount(ego);
+	int current_strip = network_strips.getAssignedStripInx(ego);
+	int upper_current_strip = network_strips.getInxFromY(ego, ego->getY() + ego->getWidth() / 2.0) + 1;
+	int numOccupied = upper_current_strip - current_strip;
+	if (current_strip <= 1) {
+		new_right = 0;
+	}
+	else if (current_strip + numOccupied >= total_strips) {
+		new_left = 0;
+	}
+	return { new_left, new_right };
+}
+
 
 bool StripBasedHumanNew::isSufficientGap(Car* ego, double x, double y, vector<Car*> neighbours, bool are_front_neighbours) {
 
@@ -408,8 +428,7 @@ tuple<double, double> StripBasedHumanNew::calculateAcceleration(Car* ego) {
 	/* Calculate lateral acceleration */
 	updateStripChangeBenefit(ego, safe_vel_map, vsafe_x);
 
-	double left_benefit = driverMemory[ego][0];
-	double right_benefit = driverMemory[ego][1];
+	auto [left_benefit, right_benefit] = addRampBenefits(ego, driverMemory[ego][0], driverMemory[ego][1]);
 
 	int current_strip = network_strips.getAssignedStripInx(ego);
 	double target_y = network_strips.getYFromInx(ego, current_strip) + ego->getWidth() / 2.0;

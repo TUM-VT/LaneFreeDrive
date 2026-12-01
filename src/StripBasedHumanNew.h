@@ -77,6 +77,9 @@ private:
 
 	void updateStripChangeBenefit(Car* ego, std::vector<std::pair<double, Car*>> safeVelMap, double vsafe_current);
 
+	// Add benefits for on-ramp and off-ramp vehicles to the left and right benefits. Return modified left and right benefits.
+	std::pair<double, double> addRampBenefits(Car* ego, double left_benefit, double right_benefit);
+
 	bool isSufficientGap(Car* ego, double x, double y, std::vector<Car*> neighbours, bool are_front_neighbours);
 
 	// Calculate the safe velocity for the ego vehicle with the leader at a certain gap
