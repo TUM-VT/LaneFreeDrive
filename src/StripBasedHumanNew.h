@@ -65,6 +65,7 @@ private:
 	std::ofstream StripsChangeFile;
 	std::map<Car*, std::vector<double>> driverMemory;
 	std::map<Car*, double> ReactionTimesMap;
+	std::pair<double, double> ReactionTimeBounds;
 	std::mt19937 rng, midpoint_rng, on_ramp_desire_dist_rng;
 	std::normal_distribution<double> reaction_distribution;
 	std::uniform_real_distribution<double> off_ramp_midpoint_distribution, on_ramp_desire_distance_distribution;

@@ -107,7 +107,7 @@ void StripBasedHumanNew::update() {
 			if (ReactionTimesMap.find(car) == ReactionTimesMap.end()) {
 				double rt = -1;
 				while (rt < 0) {
-					rt = std::clamp(reaction_distribution(rng), reaction_distribution.mean() - 3.0 * reaction_distribution.stddev(), reaction_distribution.mean() + 3.0 * reaction_distribution.stddev());
+					rt = std::clamp(reaction_distribution(rng), ReactionTimeBounds.first, ReactionTimeBounds.second);
 					if (rt < 0) {
 						std::cout << "\nNegative Reaction Time " << rt << " drew from the distribution for Human driver " << car->getVehName() << " .Trying again.";
 					}
@@ -129,12 +129,13 @@ StripBasedHumanNew::StripBasedHumanNew(iniMap config): LFTStrategy(config) {
 	printf("Setting parameters for Strip Based Human Driver strategy\n");
 	map<string, string> secParam = config["Strip Based Human Parameters"];
 
-	map<Car*, double> ReactionTimeMap;
 	if (secParam["ReactionTime"].compare("RANDOM") == 0) {
 		ReactionTime = std::nan("");
 		rng = std::mt19937(std::stoi(config["General Parameters"]["seed"]));
 		std::vector<string> reaction_range = splitString(secParam["ReactionTimeRange"], ",");
 		reaction_distribution = std::normal_distribution<double>(std::stod(reaction_range[0]), std::stod(reaction_range[1]));
+		std::vector<string> bounds = splitString(secParam["ReactionTimeBounds"], ",");
+		ReactionTimeBounds = { std::stod(bounds[0]), std::stod(bounds[1]) };
 	}
 	else {
 		ReactionTime = stod(secParam["ReactionTime"]);
