@@ -443,8 +443,8 @@ tuple<double, double> StripBasedHumanNew::calculateAcceleration(Car* ego) {
 		if (relative_speed > 0) {
 			double lead_gap = ego->getRelativeDistanceX(leader) - leader->getLength() / 2.0 - ego->getLength() / 2.0;
 			double TTC = lead_gap / relative_speed;
-			recorder.write("ttc", "{:.2f},{},{},{:.2f},{:.2f},{:.2f},{:.2f}",
-				sim_time, ego->getVehName(), leader->getVehName(), lead_gap, ego->getSpeedX(), leader->getSpeedX(), TTC);
+			recorder.write("ttc", "{:.2f},{},{},{},{:.2f},{:.2f},{:.2f},{:.2f}",
+				sim_time, ego->getCurrentEdgeName(), ego->getVehName(), leader->getVehName(), lead_gap, ego->getSpeedX(), leader->getSpeedX(), TTC);
 		}
 	}
 

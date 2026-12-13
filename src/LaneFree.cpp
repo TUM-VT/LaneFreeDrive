@@ -224,6 +224,7 @@ void simulation_initialize() {
 	recorder.registerFile("vehicle_info", gen_config["vehicle_info_file"], "Vehicle,edge,desired_speed,initial_x,initial_y");
 	recorder.registerFile("trajectory", gen_config["trajectory_file"], "Time,Vehicle,edge,x,y,speed_x,speed_y,acceleration_x,acceleration_y,jerk_x,jerk_y,potential_line");
 	recorder.registerFile("lateral_speed", gen_config["lateral_speed_file"], "Vehicle,edge,start_time,end_time,mean_lateral_speed");
+	recorder.registerFile("ttc", gen_config["ttcFile"], "Time,Edge,Vehicle,Leader,gap,speed_x,leader_speed_x,TTC");
 
 	//initialize the same seed
 	speed_rand = std::mt19937(stoi(gen_config["seed"]));

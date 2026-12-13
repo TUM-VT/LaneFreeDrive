@@ -117,8 +117,8 @@ std::tuple<double, double>  PotentialLines::calculateAcceleration(Car* ego) {
 			double sim_time = get_current_time_step() * get_time_step_length();
 			double lead_gap = ego->getRelativeDistanceX(leader) - leader->getLength() / 2.0 - ego->getLength() / 2.0;
 			double TTC = lead_gap / relative_speed;
-			recorder.write("ttc", "{:.2f},{},{},{:.2f},{:.2f},{:.2f},{:.2f}",
-				sim_time, ego->getVehName(), leader->getVehName(), lead_gap, ego->getSpeedX(), leader->getSpeedX(), TTC);
+			recorder.write("ttc", "{:.2f},{},{},{},{:.2f},{:.2f},{:.2f},{:.2f}",
+				sim_time, ego->getCurrentEdgeName(), ego->getVehName(), leader->getVehName(), lead_gap, ego->getSpeedX(), leader->getSpeedX(), TTC);
 		}
 	}
 
