@@ -415,7 +415,7 @@ tuple<double, double> StripBasedHumanNew::calculateAcceleration(Car* ego) {
 	vector<Car*> back_cars = getNeighbours(ego, -FrontDistance);
 
 	/* Calculate the longitudinal acceleration */
-
+	double sim_time = get_current_time_step() * get_time_step_length();
 	std::vector<Car*> strategicleaders;
 	// Check for the strategic leader in case of on ramp
 	if (strategic_map.find(ego) != strategic_map.end()) {
@@ -424,7 +424,7 @@ tuple<double, double> StripBasedHumanNew::calculateAcceleration(Car* ego) {
 		if ((!other_car->isOnAccLane() && !ego->isOnAccLane())
 			|| ego->getRelativeDistanceX(other_car) < 0
 			) {
-			double time = get_time_step_length() * get_current_time_step();
+			//double time = get_time_step_length() * get_current_time_step();
 			//if (other_car->getX() < ego->getX())
 			//	std::cout << "\nTime:" << time << "\t Leader behind follower, removing strategic pair \t" << ego->getVehName() << "\t" << other_car->getVehName() << "\n";
 			//else
@@ -437,6 +437,17 @@ tuple<double, double> StripBasedHumanNew::calculateAcceleration(Car* ego) {
 	}
 
 	std::vector<Car*> normal_leaders = calculateLeader(ego, front_cars, nan(""), num_leader);
+	if (recorder.enabled("ttc") && normal_leaders.size() > 0) {
+		Car* leader = normal_leaders[0];
+		double relative_speed = ego->getSpeedX() - leader->getSpeedX();
+		if (relative_speed > 0) {
+			double lead_gap = ego->getRelativeDistanceX(leader) - leader->getLength() / 2.0 - ego->getLength() / 2.0;
+			double TTC = lead_gap / relative_speed;
+			recorder.write("ttc", "{:.2f},{},{},{:.2f},{:.2f},{:.2f},{:.2f}",
+				sim_time, ego->getVehName(), leader->getVehName(), lead_gap, ego->getSpeedX(), leader->getSpeedX(), TTC);
+		}
+	}
+
 	std::vector<Car*> leaders;
 	for (Car* c : strategicleaders) {
 		leaders.push_back(c);

@@ -68,18 +68,9 @@ PotentialLines::PotentialLines(iniMap config): LFTStrategy(config) {
 	if (PLForceModel.compare("CDF") == 0) {
 		cdf_map = calculate_cdf_vector(MINDesiredSpeed, MAXDesiredSpeed);
 	}
-
-	string ttc_file_string = secParam["ttcFile"];
-	if (ttc_file_string.compare("") != 0) {
-		ttc_file.open(ttc_file_string);
-		ttc_file << "Time,Vehicle,Leader,gap,speed_x,leader_speed_x,TTC\n";
-	}
 }
 
 void PotentialLines::finalize_simulation() {
-	if (ttc_file.is_open()) {
-		ttc_file.close();
-	}
 	original_desired_speeds.clear();
 }
 
@@ -120,15 +111,14 @@ std::tuple<double, double>  PotentialLines::calculateAcceleration(Car* ego) {
 	double ax_safe = calculateSafeAcc(ego, leader_map[ego]);
 	fx = std::min(fx, ax_safe);
 
-	if (ttc_file.is_open()) {
-		double sim_time = get_current_time_step() * get_time_step_length();
-		if (leader != nullptr) {
-			double relative_speed = ego->getSpeedX() - leader->getSpeedX();
-			if (relative_speed > 0) {
-				double lead_gap = ego->getRelativeDistanceX(leader) - leader->getLength() / 2.0 - ego->getLength() / 2.0;
-				double TTC = lead_gap / relative_speed;
-				ttc_file << sim_time << "," << ego->getVehName() << "," << leader->getVehName() << std::fixed << std::setprecision(2) << "," << lead_gap << "," << ego->getSpeedX() << "," << leader->getSpeedX() << "," << TTC << std::endl;
-			}
+	if (recorder.enabled("ttc") && leader != nullptr) {
+		double relative_speed = ego->getSpeedX() - leader->getSpeedX();
+		if (relative_speed > 0) {
+			double sim_time = get_current_time_step() * get_time_step_length();
+			double lead_gap = ego->getRelativeDistanceX(leader) - leader->getLength() / 2.0 - ego->getLength() / 2.0;
+			double TTC = lead_gap / relative_speed;
+			recorder.write("ttc", "{:.2f},{},{},{:.2f},{:.2f},{:.2f},{:.2f}",
+				sim_time, ego->getVehName(), leader->getVehName(), lead_gap, ego->getSpeedX(), leader->getSpeedX(), TTC);
 		}
 	}
 

@@ -10,10 +10,13 @@
 
 #pragma once
 #include "Controller.h"
+#include "DataRecorder.h"
 #include <vector>
 #include <random>
 #include <fstream>
 #include <unordered_map>
+
+extern DataRecorder recorder;
 
 class NetworkStrips {
 public:

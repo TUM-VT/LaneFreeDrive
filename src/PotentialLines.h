@@ -1,9 +1,12 @@
 #pragma once
 #include "Controller.h"
+#include "DataRecorder.h"
 #include <set>
 #include <cmath>
 #include <fstream>
 
+
+extern DataRecorder recorder;
 
 class PotentialLines : public LFTStrategy {
 
@@ -38,7 +41,6 @@ protected:
 	std::vector<std::string> speed_sigma;
 	std::map<int, double> cdf_map;
 	std::map<std::string, std::map<std::string, std::string>> modelParams;
-	std::ofstream ttc_file;
 
 	void update() override;
 

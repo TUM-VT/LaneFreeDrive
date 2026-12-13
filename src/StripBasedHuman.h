@@ -15,11 +15,10 @@
 #include <fstream>
 #include <unordered_map>
 
-typedef struct
-{
+struct StripInfo{
 	int mainInx = 0;
 	int numOccupied = 0;
-}StripInfo;
+};
 
 class EdgeStrips {
 public:
