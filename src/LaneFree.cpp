@@ -19,6 +19,7 @@
 #include "AdaptivePotentialLines.h"
 #include "StripBasedHuman.h"
 #include "StripBasedHumanNew.h"
+#include "DataRecorder.h"
 #define DEFINE_VARIABLES
 
 #ifdef __unix__
@@ -37,17 +38,14 @@ namespace fs = std::filesystem;
 map<string, LFTStrategy*> strategies;
 std::unordered_set<LFTStrategy*> used_strategies;
 iniMap config;
-std::ofstream collision_file;
-std::ofstream vehicle_info_file;
-gzFile trajectory_file = nullptr;
 map<string, std::tuple<double, double>> initial_positions;
 map<std::tuple<Car*, Car*>, double> collisionStartTimes;
 std::set<std::tuple<Car*, Car*>> collisionPairs;
-std::string lateral_speed_file;
 map<std::string, map<std::string, std::vector<double>>> abs_lateral_speeds;
 std::mt19937 speed_rand;
+DataRecorder recorder;
 
-iniMap readConfigFile(char* file_name) {
+iniMap readConfigFile(const std::string& file_name) {
 	// Get path of the dll plugin for the lanefree traffic
 	#ifdef __unix__
 		Dl_info dl_info;
@@ -90,7 +88,7 @@ iniMap readConfigFile(char* file_name) {
 	return data;
 }
 
-iniMap readConfigFileFallback(char* config_file, char* default_file) {
+iniMap readConfigFileFallback(const std::string& config_file, const std::string& default_file) {
 	iniMap defaultVals = readConfigFile(default_file);
 	iniMap data;
 	try {
@@ -205,14 +203,8 @@ void insert_vehicles() {
 }
 
 void simulation_initialize() {
-	auto config_path = getenv("CONFIG_FILE");
-	auto default_path = getenv("DEFAULT_CONFIG_FILE");
-	if (config_path == NULL) {
-		config_path = "config.ini";
-	}
-	if (default_path == NULL) {
-		default_path = "default_config.ini";
-	}
+	std::string config_path = getenv("CONFIG_FILE") ? getenv("CONFIG_FILE") : "config.ini";
+	std::string default_path = getenv("DEFAULT_CONFIG_FILE") ? getenv("DEFAULT_CONFIG_FILE") : "default_config.ini";
 	config = readConfigFileFallback(config_path, default_path);
 	if (stoi(config["General Parameters"]["seed"]) == -1) {
 		config["General Parameters"]["seed"] = std::to_string(get_seed());
@@ -228,18 +220,10 @@ void simulation_initialize() {
 
 	// File to store collisions
 	auto gen_config = config["General Parameters"];
-	string collisions_path = gen_config["collisions_file"];
-	if (collisions_path.compare("") != 0) {
-		collision_file.open(collisions_path);
-		collision_file << "StartTime,EndTime,Vehicle1,Vehicle2,Edge1,Edge2\n";
-	}
-
-	string trajectory_path = gen_config["trajectory_file"] + ".gz";
-	if (trajectory_path.compare("") != 0) {
-		trajectory_file = gzopen(trajectory_path.c_str(), "wb3");
-		gzputs(trajectory_file, "Time,Vehicle,edge,x,y,speed_x,speed_y,acceleration_x,acceleration_y,jerk_x,jerk_y,potential_line\n");
-	}
-	lateral_speed_file = gen_config["lateral_speed_file"];
+	recorder.registerFile("collisions", gen_config["collisions_file"], "StartTime,EndTime,Vehicle1,Vehicle2,Edge1,Edge2");
+	recorder.registerFile("vehicle_info", gen_config["vehicle_info_file"], "Vehicle,edge,desired_speed,initial_x,initial_y");
+	recorder.registerFile("trajectory", gen_config["trajectory_file"], "Time,Vehicle,edge,x,y,speed_x,speed_y,acceleration_x,acceleration_y,jerk_x,jerk_y,potential_line");
+	recorder.registerFile("lateral_speed", gen_config["lateral_speed_file"], "Vehicle,edge,start_time,end_time,mean_lateral_speed");
 
 	//initialize the same seed
 	speed_rand = std::mt19937(stoi(gen_config["seed"]));
@@ -282,15 +266,6 @@ void determine_vehicle_collision(Car* car) {
 
 void simulation_step() {
 
-	// File to store the desired speed and initial positions of the vehicles
-	if (get_current_time_step() == 1) {
-		auto gen_config = config["General Parameters"];
-		string vehicle_info_path = gen_config["vehicle_info_file"];
-		if (vehicle_info_path.compare("") != 0) {
-			vehicle_info_file.open(vehicle_info_path);
-			vehicle_info_file << "Vehicle,edge,desired_speed,initial_x,initial_y\n";
-		}
-	}
 
 	NumericalID* allVehIDs = get_all_ids();
 	std::map<NumericalID, Car*>& carsMap = LFTStrategy::getCarsMap();
@@ -303,9 +278,9 @@ void simulation_step() {
 			car->update();
 			used_strategies.insert(car->getLFTStrategy());
 			abs_lateral_speeds[car->getVehName()] = std::map<std::string, std::vector<double>>();
-			if (vehicle_info_file.is_open()) {
+			if (recorder.enabled("vehicle_info")) {
 				auto [x, y] = car->getGlobalPosition();
-				vehicle_info_file << car->getVehName() << "," << car->getCurrentEdgeName() << "," << std::fixed << std::setprecision(2) << car->getDesiredSpeed() << "," << x << "," << y << "\n";
+				recorder.write("vehicle_info", "{},{},{:.2f},{:.2f},{:.2f}", car->getVehName(), car->getCurrentEdgeName(), car->getDesiredSpeed(), x, y);
 			}
 		}
 		else {
@@ -321,7 +296,6 @@ void simulation_step() {
 	// Apply the acceleration
 	allVehIDs = get_all_ids();
 	double time = get_time_step_length() * get_current_time_step();
-	std::ostringstream row;
 	for (int i = 0; i < get_all_ids_size(); i++) {
 		NumericalID numID = allVehIDs[i];
 		Car* car = carsMap[numID];
@@ -334,7 +308,7 @@ void simulation_step() {
 		double old_accy = car->getAccY();
 		auto[ax, ay] = car->applyAcceleration();
 		// Record the trajectory for car
-		if (trajectory_file != nullptr) {
+		if (recorder.enabled("trajectory")) {
 			auto [x, y] = car->getGlobalPosition();
 			double jerk_x = (ax - old_accx) / get_time_step_length();
 			double jerk_y = (ay - old_accy) / get_time_step_length();
@@ -342,13 +316,10 @@ void simulation_step() {
 			if (car->getLFTStrategy() == strategies["PotentialLines"] || car->getLFTStrategy() == strategies["AdaptivePotentialLines"]) {
 				pl = ((PotentialLines*)car->getLFTStrategy())->getAssignedPL(car);
 			}
-			row << time << "," << car->getVehName() << "," << car->getCurrentEdgeName() << "," << std::fixed << std::setprecision(2) << x << "," << y << ","
-				<< car->getSpeedX() << "," << car->getSpeedY() << "," << ax << "," << ay << "," << jerk_x << "," << jerk_y << "," << pl << "\n";
+			recorder.write("trajectory", "{:.2f},{},{},{:.2f},{:.2f},{:.2f},{:.2f},{:.2f},{:.2f},{:.2f},{:.2f},{:.2f}",
+				time, car->getVehName(), car->getCurrentEdgeName(), x, y, car->getSpeedX(), car->getSpeedY(), ax, ay, jerk_x, jerk_y, pl);
+
 		}
-	}
-	if (trajectory_file != nullptr) {
-		std::string data = row.str();
-		gzwrite(trajectory_file, data.data(), static_cast<unsigned int>(data.size()));
 	}
 
 	// Finish the time step
@@ -358,7 +329,7 @@ void simulation_step() {
 
 	// Record the collisions
 	double current_time = get_time_step_length() * get_current_time_step();
-	if (collision_file.is_open() && current_time > 1) {
+	if (recorder.enabled("collisions") && current_time > 1) {
 		for (int i = 0; i < get_all_ids_size(); i++){
 			determine_vehicle_collision(carsMap[allVehIDs[i]]);
 		}
@@ -368,8 +339,7 @@ void simulation_step() {
 			if (collisionPairs.count(pair) == 0) {
 				double start_time = entry.second;
 				auto [car1, car2] = pair;
-				collision_file << start_time << "," << current_time << "," << car1->getVehName() << "," << car2->getVehName() << ","
-					<< car1->getCurrentEdgeName() << "," << car2->getCurrentEdgeName() << "\n";
+				recorder.write("collisions", "{:.2f},{:.2f},{},{},{},{}", start_time, current_time, car1->getVehName(), car2->getVehName(), car1->getCurrentEdgeName(), car2->getCurrentEdgeName());
 				delete_pairs.insert(pair);
 			}
 		}
@@ -381,20 +351,7 @@ void simulation_step() {
 }
 
 void simulation_finalize() {
-	if (collision_file.is_open()) {
-		collision_file.close();
-	}
-	if (vehicle_info_file.is_open()) {
-		vehicle_info_file.close();
-	}
-	if (trajectory_file != nullptr) {
-		gzclose(trajectory_file);
-		trajectory_file = nullptr;
-	}
-	if (lateral_speed_file.compare("") != 0) {
-		std::ofstream speed_file;
-		speed_file.open(lateral_speed_file);
-		speed_file << "Vehicle,edge,start_time,end_time,mean_lateral_speed\n";
+	if (recorder.enabled("lateral_speed")) {
 		for (const auto& [car_name, edge_map] : abs_lateral_speeds) {
 			double total_count{ 0 }, total_speed{ 0 };
 			for (const auto& [edge, speeds] : edge_map) {
@@ -402,19 +359,21 @@ void simulation_finalize() {
 				total_speed += speeds[2];
 				double end_time = speeds[0] + get_time_step_length() * speeds[1];
 				double mean_speed = speeds[2] / speeds[1];
-				speed_file << car_name << "," << edge << "," << speeds[0] << "," << end_time << "," << mean_speed << "\n";
+				recorder.write("lateral_speed", "{},{},{:.2f},{:.2f},{:.2f}", car_name, edge, speeds[0], end_time, mean_speed);
 			}
+			if (total_count == 0) continue;
 			double total_mean_speed = total_speed / total_count;
 			double end_time = edge_map.begin()->second[0] + get_time_step_length() * total_count;
-			speed_file << car_name << ",Total," << edge_map.begin()->second[0] << "," << end_time << "," << total_mean_speed << "\n";
+			recorder.write("lateral_speed", "{},Total,{:.2f},{:.2f},{:.2f}", car_name, edge_map.begin()->second[0], end_time, total_mean_speed);
 		}
-		speed_file.close();
 	}
-
+	
 	for (const auto& strategy : used_strategies) {
 		strategy->finalize_simulation();
 	}
 	used_strategies.clear();
+	recorder.closeAll();
+	std::cout << "\n***** End of Simulation ******\n";
 }
 
 // Function to generate a single random sample
@@ -464,14 +423,14 @@ void event_vehicle_exit(NumericalID veh_id, int has_arrived) {
 	std::map<NumericalID, Car*>& carsMap = LFTStrategy::getCarsMap();
 	if (has_arrived == 1) {
 		Car* arrived_car = carsMap[veh_id];
-		if (collision_file.is_open()) {
+		if (recorder.enabled("collisions")) {
 			std::set<std::tuple<Car*, Car*>> delete_pairs;
 			for (const auto& entry : collisionStartTimes) {
 				auto [car1, car2] = entry.first;
 				if (car1 == arrived_car || car2 == arrived_car) {
 					double current_time = get_time_step_length() * get_current_time_step();
 					double start_time = entry.second;
-					collision_file << start_time << "," << current_time << "," << car1->getVehName() << "," << car2->getVehName() << "\n";
+					recorder.write("collisions", "{:.2f},{:.2f},{},{},{},{}", start_time, current_time, car1->getVehName(), car2->getVehName(), car1->getCurrentEdgeName(), car2->getCurrentEdgeName());
 					collisionStartTimes.erase(entry.first);
 					break;
 				}
