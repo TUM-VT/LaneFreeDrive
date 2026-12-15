@@ -17,7 +17,6 @@
 #include "Controller.h"
 #include "PotentialLines.h"
 #include "AdaptivePotentialLines.h"
-#include "StripBasedHuman.h"
 #include "StripBasedHumanNew.h"
 #include "DataRecorder.h"
 #define DEFINE_VARIABLES
