@@ -215,8 +215,7 @@ void simulation_initialize() {
 	LFTStrategy::setCircular(config);
 	strategies["PotentialLines"] = new PotentialLines(config);
 	strategies["AdaptivePotentialLines"] = new AdaptivePotentialLines(config);
-	strategies["StripBasedHuman"] = new StripBasedHuman(config);
-	strategies["StripBasedHumanNew"] = new StripBasedHumanNew(config);
+	strategies["StripBasedHuman"] = new StripBasedHumanNew(config);
 
 	// File to store collisions
 	auto gen_config = config["General Parameters"];
