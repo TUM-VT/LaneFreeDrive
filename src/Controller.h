@@ -3,6 +3,7 @@
 #include <vector>
 #include <string>
 #include <unordered_set>
+#include <source_location>
 #ifdef CONTROLLER_H
 #define EXTERN_C /* nothing */
 #else
@@ -41,6 +42,8 @@ protected:
 	std::map<std::string, std::tuple<double, double>> acc_jerk_limits;
 	std::tuple<double, double> applyAccAndJerkConstraints(double ax, double ay, Car* car);
 	void setAccAndJerkConstraints(std::map<std::string, std::string> config);
+	static double getDouble(const std::map<std::string, std::string>& params, const std::string& key, const std::source_location& loc = std::source_location::current());
+	static int getInt(const std::map<std::string, std::string>& params, const std::string& key, const std::source_location& loc = std::source_location::current());
 
 private:
 	std::vector<std::string> on_ramp_edges, off_ramp_edges;

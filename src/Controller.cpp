@@ -41,6 +41,28 @@ void LFTStrategy::setCircular(iniMap config) {
 	LFTStrategy::circular = (circular_int > 0)? true: false;
 }
 
+double LFTStrategy::getDouble(const std::map<std::string, std::string>& params, const std::string& key, const std::source_location& loc) {
+	try { return std::stod(params.at(key)); }
+	catch (...) {
+		std::cout << "Invalid or missing parameter: " << key
+			<< " | Value: " << (params.count(key) ? params.at(key) : "<missing>")
+			<< " | Expected: double"
+			<< " | Controller: " << std::filesystem::path(loc.file_name()).stem().string() << std::endl;
+		throw;
+	}
+}
+
+int LFTStrategy::getInt(const std::map<std::string, std::string>& params, const std::string& key, const std::source_location& loc) {
+	try { return std::stoi(params.at(key)); }
+	catch (...) {
+		std::cout << "Invalid or missing parameter: " << key
+			<< " | Value: " << (params.count(key) ? params.at(key) : "<missing>")
+			<< " | Expected: int"
+			<< " | Controller: " << std::filesystem::path(loc.file_name()).stem().string() << std::endl;
+		throw;
+	}
+}
+
 map<string, map<string, string>> LFTStrategy::extractModelSpecificParams(iniMap config, string prefix) {
 	map<string, map<string, string>> params;
 	for (auto const& [key, val] : config) {

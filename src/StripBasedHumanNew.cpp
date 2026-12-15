@@ -141,59 +141,61 @@ void StripBasedHumanNew::vehicle_exit(Car* car) {
 	}
 }
 
-StripBasedHumanNew::StripBasedHumanNew(iniMap config): LFTStrategy(config) {
+StripBasedHumanNew::StripBasedHumanNew(iniMap config) : LFTStrategy(config) {
 	printf("Setting parameters for Strip Based Human Driver strategy\n");
 	map<string, string> secParam = config["Strip Based Human Parameters"];
 
 	if (secParam["ReactionTime"].compare("RANDOM") == 0) {
 		ReactionTime = std::nan("");
-		rng = std::mt19937(std::stoi(config["General Parameters"]["seed"]));
+		rng = std::mt19937(getInt(config["General Parameters"], "seed"));
 		std::vector<string> reaction_range = splitString(secParam["ReactionTimeRange"], ",");
 		reaction_distribution = std::normal_distribution<double>(std::stod(reaction_range[0]), std::stod(reaction_range[1]));
 		std::vector<string> bounds = splitString(secParam["ReactionTimeBounds"], ",");
 		ReactionTimeBounds = { std::stod(bounds[0]), std::stod(bounds[1]) };
 	}
 	else {
-		ReactionTime = stod(secParam["ReactionTime"]);
+		ReactionTime = getDouble(secParam, "ReactionTime");
 	}
-	k1 = stod(secParam["k1"]);
-	k2 = stod(secParam["k2"]);
+	k1 = getDouble(secParam, "k1");
+	k2 = getDouble(secParam, "k2");
 	std::vector<string> off_ramp_midpoint_range = splitString(secParam["off_ramp_desire_mid_point"], ",");
 	if (off_ramp_midpoint_range.size() > 1) {
 		off_ramp_desire_mid_point = std::nan("");
-		midpoint_rng = std::mt19937(std::stoi(config["General Parameters"]["seed"]));
-		off_ramp_midpoint_distribution = std::uniform_real_distribution<double>(std::stod(off_ramp_midpoint_range[0]), std::stod(off_ramp_midpoint_range[1]));
+		midpoint_rng = std::mt19937(getInt(config["General Parameters"], "seed"));
+		off_ramp_midpoint_distribution = std::uniform_real_distribution<double>(
+			std::stod(off_ramp_midpoint_range[0]), std::stod(off_ramp_midpoint_range[1]));
 	}
 	else {
-		off_ramp_desire_mid_point = stod(secParam["off_ramp_desire_mid_point"]);
+		off_ramp_desire_mid_point = getDouble(secParam, "off_ramp_desire_mid_point");
 	}
-	off_ramp_desire_spread = stod(secParam["off_ramp_desire_spread"]);
+	off_ramp_desire_spread = getDouble(secParam, "off_ramp_desire_spread");
 	std::vector<string> on_ramp_distaces = splitString(secParam["on_ramp_desire_distance"], ",");
 	if (on_ramp_distaces.size() > 1) {
 		on_ramp_desire_distance = std::nan("");
-		on_ramp_desire_dist_rng = std::mt19937(std::stoi(config["General Parameters"]["seed"]));
-		on_ramp_desire_distance_distribution = std::uniform_real_distribution<double>(std::stod(on_ramp_distaces[0]), std::stod(on_ramp_distaces[1]));
+		on_ramp_desire_dist_rng = std::mt19937(getInt(config["General Parameters"], "seed"));
+		on_ramp_desire_distance_distribution = std::uniform_real_distribution<double>(
+			std::stod(on_ramp_distaces[0]), std::stod(on_ramp_distaces[1]));
 	}
 	else {
-		on_ramp_desire_distance = stod(secParam["on_ramp_desire_distance"]);
+		on_ramp_desire_distance = getDouble(secParam, "on_ramp_desire_distance");
 	}
-	StripWidth = stod(secParam["StripWidth"]);
-	FrontDistance = stod(secParam["FrontDistance"]);
-	num_leader = stoi(secParam["leader_count"]);
-	Deccelerate = stod(secParam["Deceleration"]);
-	MaxBrakeDeceleration = stod(secParam["MaxBrakeDeceleration"]);
-	Accelerate = stod(secParam["Acceleration"]);
-	MinSafeGap = stod(secParam["MinSafeGap"]);
-	Lambda = stod(secParam["Lambda"]);
+	StripWidth = getDouble(secParam, "StripWidth");
+	FrontDistance = getDouble(secParam, "FrontDistance");
+	num_leader = getInt(secParam, "leader_count");
+	Deccelerate = getDouble(secParam, "Deceleration");
+	MaxBrakeDeceleration = getDouble(secParam, "MaxBrakeDeceleration");
+	Accelerate = getDouble(secParam, "Acceleration");
+	MinSafeGap = getDouble(secParam, "MinSafeGap");
+	Lambda = getDouble(secParam, "Lambda");
 	numStripsConsidered = -std::log(0.01) / Lambda;
-	LaneChangeThreshold = stod(secParam["LaneChangeThreshold"]);
-	lateral_overlap_buffer = stod(secParam["lateral_overlap_buffer"]);
+	LaneChangeThreshold = getDouble(secParam, "LaneChangeThreshold");
+	lateral_overlap_buffer = getDouble(secParam, "lateral_overlap_buffer");
 	string file_path = secParam["StripsChangeFile"];
 	if (file_path.compare("") != 0) {
 		StripsChangeFile.open(file_path);
 		StripsChangeFile << "Time,Vehicle,From,To,Willingness Right,Willingness Left\n";
 	}
-	network_strips = NetworkStrips(StripWidth, stod(secParam["StripsLookAheadDistance"]));
+	network_strips = NetworkStrips(StripWidth, getDouble(secParam, "StripsLookAheadDistance"));
 }
 
 double StripBasedHumanNew::calculateSafeVelocity(Car* ego, Car* leader, double gap) {

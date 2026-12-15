@@ -24,16 +24,16 @@ double check_parameter_in_pl(iniMap config, string pl_param, string apl_param) {
 	}
 }
 
-AdaptivePotentialLines::AdaptivePotentialLines(iniMap config): PotentialLines(config) {
+AdaptivePotentialLines::AdaptivePotentialLines(iniMap config) : PotentialLines(config) {
 	printf("Setting parameters for Adaptive Potential Lines strategy\n");
 
 	map<string, string> secParam = config["Adaptive Potential Lines Parameters"];
 	AdaptiveAlgorithm = secParam["AdaptiveAlgorithm"];
-	ConstantMargin = stod(secParam["ConstantMargin"]);
-	AdaptiveFollowerDistance = stod(secParam["AdaptiveFollowerDistance"]);
+	ConstantMargin = getDouble(secParam, "ConstantMargin");
+	AdaptiveFollowerDistance = getDouble(secParam, "AdaptiveFollowerDistance");
 	apl_corridor_force_index = check_parameter_in_pl(config, "pl_force_index", "APL_pl_force_index");
 
-	std::set<std::string> validAlgorithms = { "ConstantMargin", "SVAM", "FAM", "NSCM", "NAM", "AM", "PythonRL"};
+	std::set<std::string> validAlgorithms = { "ConstantMargin", "SVAM", "FAM", "NSCM", "NAM", "AM", "PythonRL" };
 	if (validAlgorithms.find(AdaptiveAlgorithm) == validAlgorithms.end()) {
 		printf("The value of AdaptiveAlgorithm can only be ConstantMargin, SVAM, FAM, NSCM, NAM, AM or PythonRL. Using the default value ConstantMargin\n");
 		AdaptiveAlgorithm = "ConstantMargin";

@@ -16,51 +16,49 @@
 using std::map;
 using std::string;
 
-PotentialLines::PotentialLines(iniMap config): LFTStrategy(config) {
+PotentialLines::PotentialLines(iniMap config) : LFTStrategy(config) {
 	printf("Setting parameters for Potential Lines strategy\n");
-	map<string, string> secParam = config["Potential Lines Parameters"];
-	FrontDistnce = stod(secParam["FrontDistance"]);
-	FrontDistanceGipps = stod(secParam["FrontDistanceGipps"]);
-	BackDistance = stod(secParam["BackDistance"]);
-	ForceIndex = stod(secParam["ForceIndex"]);
-	leader_count = stoi(secParam["leader_count"]);
-	DesireVelocityFI = stod(secParam["DesireVelocityForceIndex"]);
-	PLBoundaryMargin = stod(secParam["PLBoundaryMargin"]);
-	PLBoundaryMarginOffsetX = stod(secParam["PLBoundaryMarginOffsetX"]);
-	wx1 = stod(secParam["wx1"]);
-	wy = stod(secParam["wy"]);
-	p1 = stoi(secParam["p1"]);
-	p2 = stoi(secParam["p2"]);
-	Li = stod(secParam["Li"]);
-	Wi = stod(secParam["Wi"]);
-	Kp2 = stod(secParam["kp2"]);
-	verordnungsindex = stod(secParam["pl_force_index"]);
-	nudge_index = stod(secParam["nudge_index"]);
-	repulse_index = stod(secParam["repulse_index"]);
-	ReactionTime = stod(secParam["ReactionTime"]);
-	Deccelerate = stod(secParam["Deceleration"]);
-	MaxBrakeDeceleration = stod(secParam["MaxBrakeDeceleration"]);
-	Accelerate = stod(secParam["Acceleration"]);
-	MinSafeGap = stod(secParam["MinSafeGap"]);
-	BoundaryControlLookAhead = stod(secParam["BoundaryControlLookAhead"]);
-	k1_boundary = stod(secParam["k1_boundary"]);
-	k2_boundary = stod(secParam["k2_boundary"]);
-	off_ramp_sigmoid_mid_point = stod(secParam["off_ramp_sigmoid_mid_point"]);
-	off_ramp_sigmoid_spread = stod(secParam["off_ramp_sigmoid_spread"]);
-	off_ramp_sigmoid_lambda = stod(secParam["off_ramp_sigmoid_lambda"]);
-	off_ramp_additional_kpl = stod(secParam["off_ramp_additional_kpl"]);
+	const auto& secParam = config["Potential Lines Parameters"];
+
+	FrontDistnce = getDouble(secParam, "FrontDistance");
+	FrontDistanceGipps = getDouble(secParam, "FrontDistanceGipps");
+	BackDistance = getDouble(secParam, "BackDistance");
+	ForceIndex = getDouble(secParam, "ForceIndex");
+	leader_count = getInt(secParam, "leader_count");
+	DesireVelocityFI = getDouble(secParam, "DesireVelocityForceIndex");
+	PLBoundaryMargin = getDouble(secParam, "PLBoundaryMargin");
+	PLBoundaryMarginOffsetX = getDouble(secParam, "PLBoundaryMarginOffsetX");
+	wx1 = getDouble(secParam, "wx1");
+	wy = getDouble(secParam, "wy");
+	p1 = getInt(secParam, "p1");
+	p2 = getInt(secParam, "p2");
+	Li = getDouble(secParam, "Li");
+	Wi = getDouble(secParam, "Wi");
+	Kp2 = getDouble(secParam, "kp2");
+	verordnungsindex = getDouble(secParam, "pl_force_index");
+	nudge_index = getDouble(secParam, "nudge_index");
+	repulse_index = getDouble(secParam, "repulse_index");
+	ReactionTime = getDouble(secParam, "ReactionTime");
+	Deccelerate = getDouble(secParam, "Deceleration");
+	MaxBrakeDeceleration = getDouble(secParam, "MaxBrakeDeceleration");
+	Accelerate = getDouble(secParam, "Acceleration");
+	MinSafeGap = getDouble(secParam, "MinSafeGap");
+	BoundaryControlLookAhead = getDouble(secParam, "BoundaryControlLookAhead");
+	k1_boundary = getDouble(secParam, "k1_boundary");
+	k2_boundary = getDouble(secParam, "k2_boundary");
+	off_ramp_sigmoid_mid_point = getDouble(secParam, "off_ramp_sigmoid_mid_point");
+	off_ramp_sigmoid_spread = getDouble(secParam, "off_ramp_sigmoid_spread");
+	off_ramp_sigmoid_lambda = getDouble(secParam, "off_ramp_sigmoid_lambda");
+	off_ramp_additional_kpl = getDouble(secParam, "off_ramp_additional_kpl");
 
 	setAccAndJerkConstraints(secParam);
 
-	// find the key in the variable that starts with "PL:"
-	modelParams = extractModelSpecificParams(config, "PL:");
-
-	MINDesiredSpeed = stod(config["General Parameters"]["min_desired_speed"]);
-	MAXDesiredSpeed = stod(config["General Parameters"]["max_desired_speed"]);
+	MINDesiredSpeed = getDouble(config["General Parameters"], "min_desired_speed");
+	MAXDesiredSpeed = getDouble(config["General Parameters"], "max_desired_speed");
 	speed_mu = splitString(config["Desired Speed: Normal"]["mu"], ",");
 	speed_sigma = splitString(config["Desired Speed: Normal"]["sigma"], ",");
 
-	PLForceModel = secParam["PLForceModel"];
+	PLForceModel = secParam.at("PLForceModel");
 	if (PLForceModel.compare("CDF") != 0 && PLForceModel.compare("UNIFORM") != 0) {
 		printf("Invalid PLForceModel for Potential Lines. Simulation will use default CDF model\n");
 		PLForceModel = "CDF";
