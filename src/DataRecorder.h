@@ -58,7 +58,10 @@ public:
         catch (...) { outputs.erase(name); throw; }
     }
 
-    bool enabled(std::string_view name) { return get(name).file != nullptr; }
+    bool enabled(std::string_view name) const {
+        auto it = outputs.find(name);
+        return it != outputs.end() && it->second.file != nullptr;
+    }
 
     template<class... Args>
     void write(std::string_view name, std::format_string<Args...> format, Args&&... args) {
